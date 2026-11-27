@@ -51,6 +51,25 @@
     $('hud-seed').textContent = `SEED ${game.seed}`;
   }
 
+  // 让 3:2 画框适配舞台可用区域：用运行时真实像素计算宽高与中心位置，
+  // 画框绝对定位 + translate 居中，内联像素即最终尺寸（不被 flex 压缩），
+  // 点击层的百分比坐标与画作严格对齐
+  function fitFrame(frame, stage) {
+    const desc = stage.querySelector('.room-desc');
+    const descH = desc ? desc.offsetHeight : 0;
+    const stageW = stage.clientWidth;
+    const stageH = stage.clientHeight;
+    const availTop = 14 + descH + 10;   // 名条下方留间距
+    const availBottom = stageH - 96;    // 底部留给位置导航 + 进度条
+    const availH = Math.max(120, availBottom - availTop);
+    let fw = stageW, fh = Math.round(fw * 2 / 3);
+    if (fh > availH) { fh = availH; fw = Math.round(fh * 3 / 2); }
+    frame.style.width = fw + 'px';
+    frame.style.height = fh + 'px';
+    frame.style.left = (stageW / 2) + 'px';
+    frame.style.top = (availTop + availH / 2) + 'px';
+  }
+
   // ---------------- 房间（锈湖式：只渲染当前视角位置的热点，用方向按钮切换） ----------------
   function renderRoom() {
     const r = game.room;
@@ -59,79 +78,87 @@
     scene.style.background = '#050403';
     scene.innerHTML = '';
 
-    // 画框舞台：底层是程序化油画场景，热点浮在画上
+    // 画框舞台：程序化油画填满 3:2 画框，交互热点直接画在场景里并可点击
     const stage = el('div', 'stage');
-    const cv = el('canvas', 'scene-canvas');
-    stage.appendChild(cv);
     const desc = el('div', 'room-desc');
     desc.innerHTML = `<span class="room-name-tag">${r.name}</span><span class="pos-name">${pos.name}</span><span class="pos-sub">${pos.subtitle}</span>`;
     stage.appendChild(desc);
+
+    const frame = el('div', 'scene-frame');
+    const cv = el('canvas', 'scene-canvas');
+    frame.appendChild(cv);
+    stage.appendChild(frame);
+    scene.appendChild(stage); // 先挂到 live DOM，才能用真实像素测量画框尺寸
+    fitFrame(frame, stage);  // 3:2 适配舞台可用区域，画布不拉伸、点击坐标严格对齐
+
+    // 收集当前视角的交互热点（数据传给场景绘制，物件直接画进画里）
+    const hotspots = [];
+    const handlers = {};
+    if (r.doorPos === game.currentPos) {
+      hotspots.push({ id: 'door', kind: 'door', label: '出口门', state: '' });
+      handlers['door'] = () => openKeypad();
+    }
+    r.stations.forEach(s => {
+      if (s.pos !== game.currentPos) return;
+      const solved = game.solved.has(s.id);
+      const acc = game.stationAccessible(s);
+      const state = solved ? 'solved' : (acc ? '' : 'locked');
+      hotspots.push({ id: s.id, kind: 'station', label: s.label, discipline: s.discipline, state });
+      handlers[s.id] = () => {
+        if (solved) { toast('这条线索已经解开了。'); return; }
+        if (!acc) { toast('这条线索被锁在铁箱里，先想办法打开它。'); return; }
+        openStation(s);
+      };
+    });
+    r.containers.forEach(c => {
+      if (c.pos !== game.currentPos) return;
+      const opened = game.opened.has(c.id);
+      hotspots.push({ id: c.id, kind: 'container', label: c.name, opened, state: opened ? 'solved' : '' });
+      handlers[c.id] = () => tryOpenContainer(c);
+    });
+    r.items.forEach(it => {
+      if (it.pos !== game.currentPos) return;
+      hotspots.push({ id: it.id, kind: 'item', label: it.name, icon: it.icon, state: '' });
+      handlers[it.id] = () => {
+        if (game.pickItem(it.id)) { toast(`拾取了【${it.name}】`); renderAll(); }
+      };
+    });
+
+    let coords = [];
     try {
-      SceneArt.draw(cv, {
+      coords = SceneArt.draw(cv, {
         theme: { name: r.name, desc: r.desc, grad: r.grad },
         position: pos,
         seed: game.seed,
         roomIndex: game.currentRoom,
         posIndex: game.currentPos,
-        doorHere: r.doorPos === game.currentPos
-      });
+        hotspots
+      }) || [];
     } catch (e) { /* 绘制失败不阻断游戏 */ }
 
-    const grid = el('div', 'hotspot-grid');
-
-    // 出口门（仅当位于当前视角）
-    if (r.doorPos === game.currentPos) {
-      const door = el('div', 'hotspot door');
-      door.innerHTML = `<div class="hs-icon">🚪</div><div class="hs-label">出口门</div><div class="hs-tag">输入密码</div>`;
-      door.onclick = () => openKeypad();
-      grid.appendChild(door);
-    }
-
-    // 线索台（仅当前视角）
-    r.stations.forEach(s => {
-      if (s.pos !== game.currentPos) return;
-      const hs = el('div', 'hotspot');
-      const solved = game.solved.has(s.id);
-      const acc = game.stationAccessible(s);
-      if (solved) hs.classList.add('solved');
-      if (!acc) hs.classList.add('locked');
-      const disc = DISCIPLINES[s.discipline];
-      hs.innerHTML = `<div class="hs-icon">${disc.icon}</div><div class="hs-label">${s.label}</div><div class="hs-tag">${disc.name} · 第${s.digitPos + 1}位${solved ? '' : (acc ? '' : ' 🔒')}</div>`;
-      hs.onclick = () => {
-        if (solved) { toast('这条线索已经解开了。'); return; }
-        if (!acc) { toast('这条线索被锁在铁箱里，先想办法打开它。'); return; }
-        openStation(s);
-      };
-      grid.appendChild(hs);
+    // 场景内点击层：与画布同处 3:2 画框，百分比坐标与画作完全对齐
+    const layer = el('div', 'hotspot-layer');
+    coords.forEach(c => {
+      const hit = el('div', 'hit hit-' + c.kind);
+      if (c.state) hit.classList.add(c.state);
+      hit.dataset.id = c.id;
+      hit.style.left = (c.x / 1200 * 100) + '%';
+      hit.style.top = (c.y / 800 * 100) + '%';
+      hit.style.width = (c.r * 2 / 1200 * 100) + '%';
+      hit.style.height = (c.r * 2 / 800 * 100) + '%';
+      hit.setAttribute('aria-label', c.label);
+      hit.appendChild(el('div', 'lbl', c.label));
+      layer.appendChild(hit);
     });
-
-    // 容器（仅当前视角）
-    r.containers.forEach(c => {
-      if (c.pos !== game.currentPos) return;
-      const hs = el('div', 'hotspot');
-      const opened = game.opened.has(c.id);
-      if (opened) hs.classList.add('solved');
-      hs.innerHTML = `<div class="hs-icon">${c.icon}</div><div class="hs-label">${c.name}</div><div class="hs-tag">${opened ? '已开启' : '上锁 · 需要' + c.keyName}</div>`;
-      hs.onclick = () => tryOpenContainer(c);
-      grid.appendChild(hs);
+    // 事件委托在稳定的 layer 上，避免逐元素重复绑定
+    layer.addEventListener('click', (e) => {
+      const hit = e.target.closest('.hit');
+      if (!hit) return;
+      e.stopPropagation();
+      const fn = handlers[hit.dataset.id];
+      if (fn) fn();
     });
-
-    // 可拾取道具（仅当前视角）
-    r.items.forEach(it => {
-      if (it.pos !== game.currentPos) return;
-      const hs = el('div', 'hotspot');
-      hs.innerHTML = `<div class="hs-icon">${it.icon}</div><div class="hs-label">${it.name}</div><div class="hs-tag">可拾取</div>`;
-      hs.onclick = () => {
-        if (game.pickItem(it.id)) {
-          toast(`拾取了【${it.name}】`);
-          renderAll();
-        }
-      };
-      grid.appendChild(hs);
-    });
-
-    stage.appendChild(grid);
-    scene.appendChild(stage);
+    frame.appendChild(layer);
 
     // 位置导航：‹  位置圆点  ›（锈湖式在房间内左右切换视角）
     const nav = el('div', 'pos-nav');
@@ -159,6 +186,15 @@
     if (!$('modal').classList.contains('hidden')) return;
     if (e.key === 'ArrowLeft') { game.movePos(-1); renderAll(); e.preventDefault(); }
     else if (e.key === 'ArrowRight') { game.movePos(1); renderAll(); e.preventDefault(); }
+  });
+
+  // 窗口尺寸变化时重新适配画框（防抖）
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (!game || game.status !== 'playing') return;
+    if (!$('modal').classList.contains('hidden')) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => renderAll(), 120);
   });
 
   function renderSolvedBar() {
@@ -384,7 +420,8 @@
       <h3>游戏说明</h3>
       <ul class="help-list">
         <li>每局随机生成 <b>10 个房间</b>，每房一个 <b>3 位出口密码</b>，需要在房间之间反复走动探索。</li>
-        <li>房间分为若干<b>视角位置</b>，每次只见一处。用底部 <b>‹ › 按钮</b>或键盘 <b>← →</b> 在房间内左右走动，线索与道具分散在不同位置。</li>
+        <li>每个房间分为 <b>5 个视角位置</b>，每次只见一处。用底部 <b>‹ › 按钮</b>或键盘 <b>← →</b> 左右环顾，线索、道具与出口门分散在不同位置。</li>
+        <li>直接点击画面里发光的物件即可互动（线索台 / 铁箱 / 道具 / 出口门），悬停可看到名称。</li>
         <li>房间里有多个<b>线索台</b>（数学 / 逻辑 / 密码 / 科学 / 图形 / 文字），解出每题得到密码的一位。</li>
         <li>第 1 位线索被锁在<b>铁箱</b>里，需在不同位置拾取两件道具并<b>合成</b>出钥匙才能打开。</li>
         <li>点击背包里的道具可<b>查看 / 合成</b>；铁箱会提示需要什么钥匙。</li>

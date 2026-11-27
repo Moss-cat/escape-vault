@@ -424,6 +424,177 @@
     ctx.fillRect(px + pw / 2 - 26, py + ph * 0.55, 52, ph * 0.4);
   }
 
+  // ---------- 更多位置构图 ----------
+  function drawShelves(ctx, pal, rng) {
+    const sx = W * 0.58, sw = W * 0.32, top = H * 0.18, bottom = FLOOR_Y - 40;
+    ctx.fillStyle = shade(pal.wallMid, -0.5);
+    for (let i = 0; i < 4; i++) {
+      const y = top + (bottom - top) * (i / 3);
+      ctx.fillRect(sx, y, sw, 10);
+      ctx.fillRect(sx, y, 8, 40);
+    }
+    const objs = ['#7a5a3a', '#3a4a5a', '#5a3a3a', '#4a5a3a', '#5a4a2a'];
+    for (let i = 0; i < 4; i++) {
+      const y = top + (bottom - top) * (i / 3);
+      let ox = sx + 14;
+      while (ox < sx + sw - 20) {
+        const ow = rng.int(16, 34), oh = rng.int(20, 34);
+        ctx.fillStyle = rng.pick(objs); ctx.globalAlpha = 0.6;
+        ctx.fillRect(ox, y - oh, ow, oh); ctx.globalAlpha = 1;
+        ox += ow + rng.int(6, 14);
+      }
+    }
+  }
+  function drawTapestry(ctx, pal) {
+    const tw = W * 0.26, th = H * 0.46;
+    const tx = W * 0.58, ty = H * 0.12;
+    ctx.fillStyle = shade(pal.wallMid, -0.5);
+    ctx.fillRect(tx - 16, ty - 14, tw + 32, 10);
+    const g = ctx.createLinearGradient(tx, ty, tx, ty + th);
+    g.addColorStop(0, '#4a2a2a'); g.addColorStop(1, '#2a1418');
+    ctx.fillStyle = g; ctx.fillRect(tx, ty, tw, th);
+    ctx.strokeStyle = 'rgba(200,170,120,0.12)'; ctx.lineWidth = 2;
+    for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) {
+      const cx = tx + 30 + c * ((tw - 60) / 2), cy = ty + 40 + r * ((th - 60) / 4);
+      ctx.beginPath(); ctx.moveTo(cx, cy - 18); ctx.lineTo(cx + 14, cy); ctx.lineTo(cx, cy + 18); ctx.lineTo(cx - 14, cy); ctx.closePath(); ctx.stroke();
+    }
+    ctx.strokeStyle = shade(pal.wallMid, -0.4); ctx.lineWidth = 2;
+    for (let x = tx; x < tx + tw; x += 10) { ctx.beginPath(); ctx.moveTo(x, ty + th); ctx.lineTo(x, ty + th + 14); ctx.stroke(); }
+  }
+  function drawDarkCorner(ctx, pal) {
+    const g = ctx.createLinearGradient(0, 0, W * 0.55, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W * 0.55, H);
+    ctx.fillStyle = 'rgba(10,8,6,0.5)';
+    ctx.beginPath(); ctx.ellipse(W * 0.22, FLOOR_Y - 160, 26, 70, 0, 0, 7); ctx.fill();
+    ctx.fillRect(W * 0.22 - 30, FLOOR_Y - 110, 60, 110);
+  }
+
+  // ---------- 交互热点物件（画进场景，返回点击中心坐标） ----------
+  // 每个函数返回 { x, y }（canvas 内部坐标），点击半径由摆放器统一给
+  function drawDoorObj(ctx, cx, baseY, pal) {
+    const dw = 150, dh = 320;
+    const dx = cx - dw / 2, dy = baseY - dh;
+    shadow(ctx, cx, baseY, dw * 0.6);
+    ctx.fillStyle = shade(pal.wallMid, -0.55);
+    roundRect(ctx, dx - 8, dy - 8, dw + 16, dh + 16, 4); ctx.fill();
+    ctx.fillStyle = shade(pal.floor, 0.05);
+    ctx.fillRect(dx, dy, dw, dh);
+    ctx.strokeStyle = shade(pal.wallMid, -0.5); ctx.lineWidth = 3;
+    ctx.strokeRect(dx + 12, dy + 12, dw - 24, dh - 24);
+    ctx.beginPath(); ctx.moveTo(dx + 12, dy + dh / 2); ctx.lineTo(dx + dw - 12, dy + dh / 2); ctx.stroke();
+    ctx.fillStyle = pal.light;
+    ctx.beginPath(); ctx.arc(dx + dw - 26, dy + dh / 2, 5, 0, 7); ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(cx, dy + dh * 0.4, 4, cx, dy + dh * 0.4, 130);
+    g.addColorStop(0, 'rgba(255,220,160,0.18)'); g.addColorStop(1, 'rgba(255,220,160,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, dy + dh * 0.4, 130, 0, 7); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    return { x: cx, y: dy + dh * 0.45 };
+  }
+  function drawStationObj(ctx, cx, baseY, pal, disc, rng) {
+    const tw = 220, th = 110;
+    const tx = cx - tw / 2, ty = baseY - th;
+    shadow(ctx, cx, baseY, tw * 0.5);
+    ctx.fillStyle = shade(pal.wallMid, -0.4);
+    ctx.fillRect(tx, ty, tw, 16);
+    ctx.fillRect(tx + 10, ty + 16, 14, th - 16);
+    ctx.fillRect(tx + tw - 24, ty + 16, 14, th - 16);
+    const oy = ty - 96;
+    if (disc === 'math') {
+      ctx.fillStyle = '#d8cdb0'; ctx.fillRect(cx - 70, oy, 140, 92);
+      ctx.strokeStyle = 'rgba(60,50,30,0.5)'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.moveTo(cx - 60, oy + 14 + i * 13); ctx.lineTo(cx + 60, oy + 14 + i * 13); ctx.stroke(); }
+    } else if (disc === 'logic') {
+      ctx.fillStyle = '#0c1a14'; roundRect(ctx, cx - 66, oy, 132, 88, 4); ctx.fill();
+      ctx.fillStyle = '#5fcf8a'; ctx.font = '12px monospace'; ctx.textAlign = 'left';
+      ['> decrypt_01', '>> 0x3F 7A', '...', '> ready'].forEach((t, i) => ctx.fillText(t, cx - 56, oy + 20 + i * 18));
+    } else if (disc === 'crypto') {
+      ctx.fillStyle = shade(pal.floor, 0.15); roundRect(ctx, cx - 60, oy + 20, 120, 64, 5); ctx.fill();
+      for (let i = 0; i < 3; i++) { ctx.fillStyle = shade(pal.light, -0.2); ctx.beginPath(); ctx.arc(cx - 36 + i * 36, oy + 52, 14, 0, 7); ctx.fill(); }
+    } else if (disc === 'science') {
+      ctx.fillStyle = 'rgba(180,210,220,0.3)'; roundRect(ctx, cx - 22, oy, 44, 80, 10); ctx.fill();
+      ctx.fillStyle = '#7ac142'; ctx.globalAlpha = 0.6; roundRect(ctx, cx - 18, oy + 40, 36, 36, 8); ctx.fill(); ctx.globalAlpha = 1;
+    } else if (disc === 'pattern') {
+      ctx.fillStyle = '#c8b890'; ctx.fillRect(cx - 60, oy, 120, 88);
+      ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx - 30 + i * 30, oy + 44, 16, 0, 7); ctx.stroke(); }
+    } else { // word
+      ctx.fillStyle = '#e0d4b0';
+      ctx.beginPath(); ctx.ellipse(cx, oy + 44, 62, 40, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,50,30,0.4)'; ctx.lineWidth = 1;
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(cx - 40, oy + 24 + i * 12); ctx.lineTo(cx + 40, oy + 24 + i * 12); ctx.stroke(); }
+    }
+    rimHighlight(ctx, cx - 70, oy, 140, 92, pal);
+    return { x: cx, y: ty - 30 };
+  }
+  function drawContainerObj(ctx, cx, baseY, pal, opened) {
+    const bw = 180, bh = 120;
+    const bx = cx - bw / 2, by = baseY - bh;
+    shadow(ctx, cx, baseY, bw * 0.55);
+    ctx.fillStyle = shade(pal.floor, 0.12); roundRect(ctx, bx, by, bw, bh, 5); ctx.fill();
+    ctx.fillStyle = shade(pal.floor, -0.1); roundRect(ctx, bx, by, bw, bh * 0.4, 5); ctx.fill();
+    ctx.fillStyle = shade(pal.wallMid, -0.5); ctx.fillRect(bx, by + bh * 0.4, bw, 6);
+    ctx.fillStyle = opened ? '#8fa66a' : shade(pal.light, -0.3);
+    roundRect(ctx, cx - 10, by + bh * 0.32, 20, 26, 3); ctx.fill();
+    return { x: cx, y: by + bh * 0.5 };
+  }
+  function drawItemObj(ctx, cx, baseY, pal, icon) {
+    shadow(ctx, cx, baseY, 42);
+    ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(cx, baseY - 44, 2, cx, baseY - 44, 78);
+    g.addColorStop(0, 'rgba(255,225,170,0.42)'); g.addColorStop(1, 'rgba(255,225,170,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, baseY - 44, 78, 0, 7); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.font = '48px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(icon, cx, baseY - 48);
+    return { x: cx, y: baseY - 44 };
+  }
+
+  // 把交互热点摆进画面：地面横向均匀分散，避开构图元素，任意数量都不重叠
+  function placeHotspots(ctx, pal, rng, hotspots, art) {
+    const coords = [];
+    if (!hotspots || !hotspots.length) return coords;
+    // 构图元素占据的水平区间（物件不能落在其后，避免被遮挡）
+    const blocked = art === 'window' ? [[100, 470]] : art === 'lamp' ? [[200, 400]] : [];
+    // 从总区间中扣除被遮挡区间，得到可用 x 段
+    let ranges = [[120, W - 120]];
+    blocked.forEach(([b0, b1]) => {
+      ranges = ranges.flatMap(([a0, a1]) => {
+        if (b1 <= a0 || b0 >= a1) return [[a0, a1]];
+        const out = [];
+        if (a0 < b0) out.push([a0, b0]);
+        if (b1 < a1) out.push([b1, a1]);
+        return out;
+      });
+    });
+    const total = ranges.reduce((s, [a, b]) => s + (b - a), 0) || 1;
+    const n = hotspots.length;
+    // 把可用宽度均分成 n 段，每段取中心 + 小幅确定性抖动
+    const xs = [];
+    for (let i = 0; i < n; i++) {
+      let target = (total / n) * (i + 0.5) + (rng.frac() - 0.5) * (total / n) * 0.4;
+      let acc = 0, x = ranges[0][0];
+      for (const [a, b] of ranges) {
+        const len = b - a;
+        if (target <= acc + len) { x = a + Math.max(0, Math.min(len, target - acc)); break; }
+        acc += len; x = b;
+      }
+      xs.push(x);
+    }
+    hotspots.forEach((hs, i) => {
+      const x = xs[i];
+      let c;
+      if (hs.kind === 'door') c = drawDoorObj(ctx, x, FLOOR_Y, pal);
+      else if (hs.kind === 'station') c = drawStationObj(ctx, x, FLOOR_Y, pal, hs.discipline, rng);
+      else if (hs.kind === 'container') c = drawContainerObj(ctx, x, FLOOR_Y, pal, hs.opened);
+      else c = drawItemObj(ctx, x, FLOOR_Y, pal, hs.icon);
+      const r = hs.kind === 'item' ? 58 : hs.kind === 'door' ? 110 : 95;
+      coords.push({ id: hs.id, x: c.x, y: c.y, r, label: hs.label, kind: hs.kind, state: hs.state });
+    });
+    return coords;
+  }
+
   // ---------- 氛围后期 ----------
   function drawDust(ctx, rng, shaft) {
     for (let i = 0; i < 80; i++) {
@@ -518,14 +689,18 @@
       ctx.beginPath(); ctx.moveTo(W * 0.5 - half, y); ctx.lineTo(W * 0.5 + half, y); ctx.stroke();
     }
 
-    // 3. 主题大件剪影
+    // 3. 主题大件剪影（按构图避开窗/灯/架等位置）
+    const art = (o.position && o.position.art) || 'window';
     const motifNames = THEME_MOTIFS[o.theme.name] || [cabinet, table];
     const placed = rng.shuffle(motifNames);
-    const slots = o.posIndex === 0
-      ? [[W * 0.74, 0.62], [W * 0.5, 0.5]]   // 北壁：窗在左，大件靠右
-      : o.posIndex === 2
-        ? [[W * 0.22, 0.62], [W * 0.42, 0.5]] // 南墙：门/画在右，大件靠左
-        : [[W * 0.7, 0.6], [W * 0.4, 0.55]];  // 隅角：灯在左
+    const motifSlots = {
+      window:   [[W * 0.78, 0.62], [W * 0.56, 0.5]],   // 窗在左，大件靠右
+      shelves:  [[W * 0.22, 0.62], [W * 0.4, 0.5]],    // 架在右，大件靠左
+      lamp:     [[W * 0.74, 0.6], [W * 0.5, 0.55]],    // 灯在左，大件靠右
+      tapestry: [[W * 0.22, 0.62], [W * 0.4, 0.5]],    // 挂毯在右，大件靠左
+      dark:     [[W * 0.72, 0.6], [W * 0.48, 0.55]]    // 暗角在左，大件靠右
+    };
+    const slots = motifSlots[art] || motifSlots.window;
     placed.forEach((m, i) => {
       if (i >= slots.length) return;
       const [cx, sc] = slots[i];
@@ -534,17 +709,24 @@
 
     // 4. 位置构图
     let shaft = null;
-    if (o.posIndex === 0) shaft = drawWindow(ctx, pal, rng);
-    else if (o.posIndex === 1) drawCornerLamp(ctx, pal);
-    else o.doorHere ? drawWallDoor(ctx, pal, rng) : drawPicture(ctx, pal, rng);
+    if (art === 'window') shaft = drawWindow(ctx, pal, rng);
+    else if (art === 'lamp') drawCornerLamp(ctx, pal);
+    else if (art === 'shelves') drawShelves(ctx, pal, rng);
+    else if (art === 'tapestry') drawTapestry(ctx, pal);
+    else drawDarkCorner(ctx, pal);
 
-    // 5. 尘埃（光柱里更亮）
+    // 5. 交互热点物件直接画进场景，返回点击坐标（在尘埃/暗角之前，保持绘画整体性）
+    const coords = placeHotspots(ctx, pal, rng, o.hotspots, art);
+
+    // 6. 尘埃（光柱里更亮）
     drawDust(ctx, rng, shaft);
 
-    // 6. 暗角 + 颗粒 + 划痕
+    // 7. 暗角 + 颗粒 + 划痕
     drawVignette(ctx);
     drawGrain(ctx, rng);
     drawScratches(ctx, rng);
+
+    return coords;
   }
 
   E.SceneArt = { draw };

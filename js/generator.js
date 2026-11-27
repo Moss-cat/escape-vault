@@ -27,11 +27,14 @@
     { name: '停尸间', desc: '冷藏柜嗡嗡作响，标签牌在风中轻轻晃动。', grad: 'linear-gradient(160deg,#162024,#080c0e)' }
   ];
 
-  // 房间内的视角位置（锈湖式：用几个按钮在房间不同位置间切换）
+  // 房间内的视角位置（环顾一圈：每个视角一幅画，热点物件直接画在画里可点击）
+  // art 决定场景构图：window 高窗光柱 / lamp 落地灯 / shelves 墙面架 / tapestry 挂毯 / dark 暗角
   const POSITIONS = [
-    { name: '北壁', subtitle: '冷光自高处的裂缝漏下，尘埃在光柱里游动。', grad: 'linear-gradient(180deg,#2e2418 0%,#191209 55%,#0b0805 100%)' },
-    { name: '隅角', subtitle: '家具的轮廓沉在暗处，像有什么伏在那里。', grad: 'radial-gradient(circle at 32% 30%,#3c2b18 0%,#16110a 66%,#080604 100%)' },
-    { name: '南墙', subtitle: '墙纸斑驳剥落，露出底下发黑的砖。', grad: 'linear-gradient(160deg,#281e13 0%,#141008 70%,#0a0704 100%)' }
+    { name: '北壁', subtitle: '冷光自高处的裂缝漏下，尘埃在光柱里游动。', grad: 'linear-gradient(180deg,#2e2418 0%,#191209 55%,#0b0805 100%)', art: 'window' },
+    { name: '东墙', subtitle: '墙面嵌着老旧的置物架，影子拉得很长。', grad: 'linear-gradient(170deg,#2a2014 0%,#16110a 60%,#0a0704 100%)', art: 'shelves' },
+    { name: '隅角', subtitle: '家具的轮廓沉在暗处，像有什么伏在那里。', grad: 'radial-gradient(circle at 32% 30%,#3c2b18 0%,#16110a 66%,#080604 100%)', art: 'lamp' },
+    { name: '南墙', subtitle: '褪色的挂毯垂在墙上，图案在昏暗里模糊不清。', grad: 'linear-gradient(160deg,#281e13 0%,#141008 70%,#0a0704 100%)', art: 'tapestry' },
+    { name: '西墙', subtitle: '这里最暗，只有墙角堆着杂物，呼吸声都听得见。', grad: 'linear-gradient(200deg,#1c1610 0%,#0e0a06 70%,#060403 100%)', art: 'dark' }
   ];
 
   // 各学科对应的线索台外观
@@ -121,10 +124,10 @@
       pos: 0
     };
 
-    // —— 位置分配（锈湖式探索：热点分散在房间不同位置，玩家用方向按钮走动）——
+    // —— 位置分配（环顾式探索：热点分散在房间不同视角，玩家左右切换查看）——
     const posCount = POSITIONS.length;
-    // 3 个线索台各占一个不同位置，保证每个视角都有东西可看
-    const stationOrder = rng.shuffle([0, 1, 2]);
+    // 3 个线索台从所有视角里随机选 3 个不重复的，保证分散在不同画面
+    const stationOrder = rng.shuffle(Array.from({ length: posCount }, (_, i) => i)).slice(0, 3);
     stations.forEach((s, i) => { s.pos = stationOrder[i]; });
     // 铁箱与被它锁住的第 0 位线索台同处一个位置，开箱即可看见线索
     container.pos = stations[0].pos;
