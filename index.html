@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>ESCAPE VAULT</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230a0a0f'/%3E%3Cpath d='M16 4 L28 16 L16 28 L4 16 Z' fill='%23e0b341'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=ZCOOL+QingKe+HuangYou&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+<!-- 开场署名 -->
+<div id="splash" class="splash">
+  <div class="splash-inner">
+    <div class="splash-mark">◆</div>
+    <div class="splash-text">developed by MOSCATO</div>
+  </div>
+</div>
+
+<!-- 标题页 -->
+<div id="title" class="screen hidden">
+  <canvas id="title-canvas" class="title-canvas"></canvas>
+  <div class="title-bg"></div>
+  <div class="title-wrap">
+    <h1 class="game-title">ESCAPE VAULT</h1>
+    <p class="subtitle">密 · 室 · 逃 · 脱</p>
+    <div class="title-buttons">
+      <button id="btn-new" class="btn btn-primary">开始新游戏</button>
+      <button id="btn-seed" class="btn">输入种子</button>
+      <button id="btn-help" class="btn">游戏说明</button>
+    </div>
+    <div id="seed-box" class="seed-box hidden">
+      <input id="seed-input" type="text" placeholder="输入种子（区分大小写，同一种子=同一密室）" maxlength="32" />
+      <button id="btn-seed-go" class="btn btn-primary">进入</button>
+    </div>
+    <div class="last-seed" id="last-seed"></div>
+  </div>
+</div>
+
+<!-- 游戏页 -->
+<div id="game" class="screen hidden">
+  <!-- 顶栏 -->
+  <div class="hud">
+    <div class="hud-left">
+      <button id="btn-menu" class="btn btn-small">≡ 菜单</button>
+      <span class="hud-room" id="hud-room">房间 1/3</span>
+      <span class="hud-theme" id="hud-theme"></span>
+    </div>
+    <div class="hud-center">
+      <span class="hud-timer" id="hud-timer">25:00</span>
+    </div>
+    <div class="hud-right">
+      <span class="hud-hint" id="hud-hint">提示 3</span>
+      <span class="hud-seed" id="hud-seed">SEED</span>
+    </div>
+  </div>
+
+  <!-- 房间场景 -->
+  <div class="scene-wrap">
+    <div class="scene" id="scene"></div>
+    <div class="solved-bar" id="solved-bar"></div>
+  </div>
+
+  <!-- 背包 -->
+  <div class="inventory-bar">
+    <div class="inv-label">背包</div>
+    <div class="inv-slots" id="inv-slots"></div>
+  </div>
+</div>
+
+<!-- 通用模态层 -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card" id="modal-card"></div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast hidden"></div>
+
+<script src="js/rng.js"></script>
+<script src="js/puzzles.js"></script>
+<script src="js/generator.js"></script>
+<script src="js/game.js"></script>
+<script src="js/scene-art.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
